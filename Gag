@@ -1,0 +1,256 @@
+-- [[ ECHO SCRIPTER - GROW A GARDEN 2 EXTREME ]] --
+
+local Flags = {
+    AutoFarm = false,
+    AutoBuy = false,
+    SpeedToggle = false,
+    JumpToggle = false
+}
+local SelectedSeed = "Carrot"
+local CustomSpeed = 50
+local CustomJump = 100
+
+-- Services
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+-- Seed Category Lists
+local Seeds = {
+    "Carrot", "Strawberry", "Blueberry", "Tulip", "Tomato", -- Common
+    "Bamboo", "Corn", "Cactus", "Pineapple", "Mushroom", "Green Bean", "Banana", "Grape", "Coconut", "Mango", "Acorn", -- Rare/Epic
+    "Poison Apple", "Moon Bloom", "Dragon's Breath", "Venus Fly Trap", "Pomegranate", "Venom Spitter", "Hypno Bloom" -- Mythic/Special
+}
+
+-- --- REMOTES FINDER (Optimized for GaG 2) ---
+local function GetRemote(name)
+    return ReplicatedStorage:FindFirstChild(name) 
+        or ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild(name)
+        or ReplicatedStorage:FindFirstChild("Events") and ReplicatedStorage.Events:FindFirstChild(name)
+end
+
+-- --- AUTOMATION LOOPS ---
+task.spawn(function()
+    while true do
+        if Flags.AutoFarm then
+            pcall(function()
+                local Harvest = GetRemote("HarvestAll") or GetRemote("Harvest") or GetRemote("HarvestCrop")
+                local Sell = GetRemote("SellAll") or GetRemote("SellCrops") or GetRemote("Sell")
+                if Harvest then Harvest:FireServer() end
+                task.wait(0.4)
+                if Sell then Sell:FireServer() end
+            end)
+        end
+        task.wait(1)
+    end
+end)
+
+-- --- MAIN SCREEN UI ---
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+
+-- Main Frame Setup
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 300, 0, 360)
+MainFrame.Position = UDim2.new(0.3, 0, 0.2, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+MainFrame.Visible = false
+MainFrame.Active = true
+MainFrame.Draggable = true
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 9)
+
+-- Rainbow Border / Line System
+local RainbowLine = Instance.new("Frame", MainFrame)
+RainbowLine.Size = UDim2.new(1, 0, 0, 4)
+RainbowLine.Position = UDim2.new(0, 0, 0, 0)
+Instance.new("UICorner", RainbowLine).CornerRadius = UDim.new(0, 4)
+
+-- Dynamic Rainbow Logic
+task.spawn(function()
+    local hue = 0
+    RunService.RenderStepped:Connect(function()
+        hue = (hue + 1) % 360
+        local color = Color3.fromHSV(hue / 360, 0.8, 1)
+        RainbowLine.BackgroundColor3 = color
+    end)
+end)
+
+-- Title Header
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Position = UDim2.new(0, 0, 0, 4)
+Title.Text = "ECHO SCRIPTER - GAG 2"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 16
+Title.Font = Enum.Font.SourceSansBold
+Title.BackgroundTransparency = 1
+
+-- Status Display (Handles Shekel Warning)
+local StatusLabel = Instance.new("TextLabel", MainFrame)
+StatusLabel.Size = UDim2.new(0.9, 0, 0, 25)
+StatusLabel.Position = UDim2.new(0.05, 0, 0.88, 0)
+StatusLabel.Text = "Status: Idle"
+StatusLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
+StatusLabel.TextSize = 13
+StatusLabel.Font = Enum.Font.SourceSansItalic
+StatusLabel.BackgroundTransparency = 1
+
+-- Auto Buy Functional Logic
+task.spawn(function()
+    while true do
+        if Flags.AutoBuy then
+            local currentShekels = 0
+            pcall(function()
+                currentShekels = LocalPlayer.leaderstats.Shekels.Value
+            end)
+            
+            -- Simple balance protection fallback simulation 
+            if currentShekels < 10 then 
+                StatusLabel.Text = "Error: You don't have enough shekels"
+                StatusLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
+            else
+                StatusLabel.Text = "Attempting to buy " .. SelectedSeed .. "..."
+                StatusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+                pcall(function()
+                    local BuyRemote = GetRemote("BuySeed") or GetRemote("BuyItem")
+                    if BuyRemote then BuyRemote:FireServer(SelectedSeed, 1) end
+                end)
+            end
+        end
+        task.wait(1.2)
+    end
+end)
+
+-- --- INTERACTIVE CONTROLS ---
+
+-- 1. Auto Farm Button
+local FarmBtn = Instance.new("TextButton", MainFrame)
+FarmBtn.Size = UDim2.new(0.9, 0, 0, 40)
+FarmBtn.Position = UDim2.new(0.05, 0, 0.15, 0)
+FarmBtn.Text = "Auto Harvest & Sell: OFF"
+FarmBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+FarmBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+FarmBtn.Font = Enum.Font.SourceSansBold
+FarmBtn.TextSize = 14
+Instance.new("UICorner", FarmBtn).CornerRadius = UDim.new(0, 6)
+
+FarmBtn.MouseButton1Click:Connect(function()
+    Flags.AutoFarm = not Flags.AutoFarm
+    FarmBtn.Text = Flags.AutoFarm and "Auto Harvest & Sell: ON" or "Auto Harvest & Sell: OFF"
+    FarmBtn.BackgroundColor3 = Flags.AutoFarm and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(180, 50, 50)
+end)
+
+-- 2. Auto Buy Seeds Button
+local BuyBtn = Instance.new("TextButton", MainFrame)
+BuyBtn.Size = UDim2.new(0.9, 0, 0, 40)
+BuyBtn.Position = UDim2.new(0.05, 0, 0.28, 0)
+BuyBtn.Text = "Auto Buy Seeds: OFF"
+BuyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+BuyBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+BuyBtn.Font = Enum.Font.SourceSansBold
+BuyBtn.TextSize = 14
+Instance.new("UICorner", BuyBtn).CornerRadius = UDim.new(0, 6)
+
+BuyBtn.MouseButton1Click:Connect(function()
+    Flags.AutoBuy = not Flags.AutoBuy
+    BuyBtn.Text = Flags.AutoBuy and "Auto Buy Seeds: ON" or "Auto Buy Seeds: OFF"
+    BuyBtn.BackgroundColor3 = Flags.AutoBuy and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(180, 50, 50)
+    if not Flags.AutoBuy then StatusLabel.Text = "Status: Idle" StatusLabel.TextColor3 = Color3.fromRGB(150, 150, 150) end
+end)
+
+-- 3. Cycle Target Seed Type Selection Button
+local SeedSelectBtn = Instance.new("TextButton", MainFrame)
+SeedSelectBtn.Size = UDim2.new(0.9, 0, 0, 35)
+SeedSelectBtn.Position = UDim2.new(0.05, 0, 0.41, 0)
+SeedSelectBtn.Text = "Target Seed: " .. SelectedSeed
+SeedSelectBtn.TextColor3 = Color3.fromRGB(230, 230, 230)
+SeedSelectBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+SeedSelectBtn.Font = Enum.Font.SourceSans
+SeedSelectBtn.TextSize = 14
+Instance.new("UICorner", SeedSelectBtn).CornerRadius = UDim.new(0, 6)
+
+local currentSeedIdx = 1
+SeedSelectBtn.MouseButton1Click:Connect(function()
+    currentSeedIdx = (currentSeedIdx % #Seeds) + 1
+    SelectedSeed = Seeds[currentSeedIdx]
+    SeedSelectBtn.Text = "Target Seed: " .. SelectedSeed
+end)
+
+-- 4. WalkSpeed Toggle Modifier
+local SpeedBtn = Instance.new("TextButton", MainFrame)
+SpeedBtn.Size = UDim2.new(0.42, 0, 0, 40)
+SpeedBtn.Position = UDim2.new(0.05, 0, 0.55, 0)
+SpeedBtn.Text = "Speed Hack: OFF"
+SpeedBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpeedBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+SpeedBtn.Font = Enum.Font.SourceSansBold
+SpeedBtn.TextSize = 13
+Instance.new("UICorner", SpeedBtn).CornerRadius = UDim.new(0, 6)
+
+SpeedBtn.MouseButton1Click:Connect(function()
+    Flags.SpeedToggle = not Flags.SpeedToggle
+    SpeedBtn.Text = Flags.SpeedToggle and "Speed Hack: ON" or "Speed Hack: OFF"
+    SpeedBtn.BackgroundColor3 = Flags.SpeedToggle and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(180, 50, 50)
+end)
+
+-- 5. JumpPower Toggle Modifier
+local JumpBtn = Instance.new("TextButton", MainFrame)
+JumpBtn.Size = UDim2.new(0.42, 0, 0, 40)
+JumpBtn.Position = UDim2.new(0.53, 0, 0.55, 0)
+JumpBtn.Text = "Super Jump: OFF"
+JumpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+JumpBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+JumpBtn.Font = Enum.Font.SourceSansBold
+JumpBtn.TextSize = 13
+Instance.new("UICorner", JumpBtn).CornerRadius = UDim.new(0, 6)
+
+JumpBtn.MouseButton1Click:Connect(function()
+    Flags.JumpToggle = not Flags.JumpToggle
+    JumpBtn.Text = Flags.JumpToggle and "Super Jump: ON" or "Super Jump: OFF"
+    JumpBtn.BackgroundColor3 = Flags.JumpToggle and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(180, 50, 50)
+end)
+
+-- Character Environment Loop (Enforces adjustments against resets)
+task.spawn(function()
+    while true do
+        pcall(function()
+            local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+            local hum = char:WaitForChild("Humanoid")
+            if Flags.SpeedToggle then hum.WalkSpeed = CustomSpeed else hum.WalkSpeed = 16 end
+            if Flags.JumpToggle then hum.JumpPower = CustomJump hum.UseJumpPower = true else hum.JumpPower = 50 end
+        end)
+        task.wait(0.5)
+    end
+end)
+
+
+-- --- FLOATING ECHO TOGGLE BUTTON ---
+local ToggleButton = Instance.new("TextButton", ScreenGui)
+ToggleButton.Size = UDim2.new(0, 60, 0, 60)
+ToggleButton.Position = UDim2.new(0.02, 0, 0.35, 0)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(35, 85, 200)
+ToggleButton.Text = "ECHO"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.TextSize = 14
+ToggleButton.Font = Enum.Font.SourceSansBold
+ToggleButton.Active = true
+ToggleButton.Draggable = true
+Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(1, 0)
+
+-- Dynamic Rainbow Glow Accent for Floating button
+local ToggleGlow = Instance.new("UIStroke", ToggleButton)
+ToggleGlow.Thickness = 2.5
+task.spawn(function()
+    local hue = 0
+    while true do
+        hue = (hue + 1) % 360
+        ToggleGlow.Color = Color3.fromHSV(hue / 360, 0.8, 1)
+        task.wait(0.02)
+    end
+end)
+
+-- Connect click action to pop open configurations
+ToggleButton.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
